@@ -1,0 +1,55 @@
+# Temporary pod for database work from inside the VPC: role setup, backup and restore.
+# The scripts create it, use it and delete it. Argo CD does not manage it.
+apiVersion: v1
+kind: Pod
+metadata:
+  name: gym-db-tools
+  namespace: gym
+  labels:
+    app: gym-db-tools
+spec:
+  restartPolicy: Never
+  activeDeadlineSeconds: 3600
+  terminationGracePeriodSeconds: 1
+  automountServiceAccountToken: false
+  containers:
+    - name: postgres
+      image: postgres:16
+      command: ["sleep", "3600"]
+      env:
+        - name: PGHOST
+          valueFrom:
+            configMapKeyRef:
+              name: gym-db-config
+              key: DB_HOST
+        - name: PGPORT
+          valueFrom:
+            configMapKeyRef:
+              name: gym-db-config
+              key: DB_PORT
+        - name: PGDATABASE
+          valueFrom:
+            configMapKeyRef:
+              name: gym-db-config
+              key: DB_NAME
+        - name: PGUSER
+          valueFrom:
+            secretKeyRef:
+              name: gym-db-credentials
+              key: DB_USER
+        - name: PGPASSWORD
+          valueFrom:
+            secretKeyRef:
+              name: gym-db-credentials
+              key: DB_PASSWORD
+        - name: APP_DB_PASSWORD
+          valueFrom:
+            secretKeyRef:
+              name: gym-db-credentials
+              key: DB_PASSWORD
+      resources:
+        requests:
+          cpu: "50m"
+          memory: "64Mi"
+        limits:
+          memory: "256Mi"

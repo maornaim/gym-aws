@@ -1,0 +1,65 @@
+<!doctype html>
+<html lang="he" dir="rtl">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#101114">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <meta name="apple-mobile-web-app-title" content="אימון">
+  <meta name="description" content="תוכנית אימון אישית">
+  <title>אימון</title>
+  <link rel="icon" href="icon-180.png" type="image/png">
+  <link rel="apple-touch-icon" href="icon-180.png">
+  <link rel="manifest" href="manifest.webmanifest">
+  <link rel="stylesheet" href="styles.css">
+  <script src="app.js" defer></script>
+  <script src="sync.js" defer></script>
+</head>
+<body>
+  <main>
+    <header class="hero"><button type="button" id="manage-muscles" class="outline-button">עריכת שרירים</button><img src="icon-180.png" alt="" width="58" height="58"><div><p class="eyebrow">האימון שלך</p><h1>תוכנית אימון</h1></div></header>
+    <div id="workout"></div>
+    <p class="save-note" id="save-note" role="status" aria-live="polite">טוען את התוכנית שלך…</p>
+    <button type="button" id="logout" class="outline-button logout-button">התנתק</button>
+  </main>
+
+  <dialog id="exercise-dialog" class="app-dialog" aria-labelledby="exercise-title">
+    <div class="dialog-head"><h2 id="exercise-title"></h2><button type="button" class="icon-close" data-close="exercise-dialog" aria-label="סגור">×</button></div>
+    <form id="exercise-form">
+      <label>שם התרגיל<input name="name" required maxlength="80" autocomplete="off"></label>
+      <div class="form-grid"><label>חזרות בתוכנית<input name="reps" required maxlength="30" autocomplete="off"></label><label>סטים<input name="sets" required inputmode="numeric" pattern="[0-9]+" maxlength="2"></label></div>
+      <label>מנוחה<input name="rest" required maxlength="30" autocomplete="off"></label>
+      <div class="form-photo"><span>תמונה לתרגיל</span><button type="button" id="form-photo-button" class="outline-button">הדבק או בחר תמונה</button><small id="form-photo-status">אפשר להוסיף גם אחרי שמירת התרגיל</small></div>
+      <button type="submit" class="primary-button">שמור תרגיל</button>
+    </form>
+  </dialog>
+
+  <dialog id="photo-dialog" class="app-dialog photo-dialog" aria-labelledby="photo-title">
+    <div class="dialog-head"><h2 id="photo-title"></h2><button type="button" class="icon-close" data-close="photo-dialog" aria-label="סגור">×</button></div>
+    <button type="button" id="edit-photo" class="outline-button">ערוך תמונה</button>
+    <div class="photo-stage"><img id="photo" alt="" hidden><p id="no-photo">אין עדיין תמונה לתרגיל הזה</p></div>
+  </dialog>
+
+  <dialog id="confirm-dialog" class="app-dialog confirm-dialog" aria-labelledby="confirm-title">
+    <h2 id="confirm-title"></h2><p id="confirm-message"></p>
+    <div class="confirm-actions"><button type="button" id="confirm-no" class="outline-button">לא</button><button type="button" id="confirm-yes" class="primary-button">כן</button></div>
+  </dialog>
+
+  <dialog id="paste-dialog" class="app-dialog" aria-labelledby="paste-title">
+    <div class="dialog-head"><h2 id="paste-title">תמונה חדשה</h2><button type="button" class="icon-close" data-close="paste-dialog" aria-label="סגור">×</button></div>
+    <p class="paste-help">העתק תמונה באייפון, ואז לחץ על הדבק. אפשר גם לבחור תמונה מהמכשיר.</p>
+    <div id="paste-zone" class="paste-zone" contenteditable="true" role="textbox" aria-label="הדבק תמונה כאן" spellcheck="false">אפשר גם לגעת כאן לחיצה ארוכה ולבחור ״הדבק״</div>
+    <button type="button" id="paste-button" class="primary-button">הדבק תמונה</button>
+    <button type="button" id="choose-photo" class="outline-button">בחר תמונה מהמכשיר</button>
+    <input type="file" id="photo-file" accept="image/*" hidden>
+    <p id="paste-status" role="status" aria-live="polite"></p>
+  </dialog>
+<dialog id="muscles-dialog" class="app-dialog" aria-labelledby="muscles-title">
+<div class="dialog-head"><h2 id="muscles-title">עריכת שרירים</h2><button type="button" class="icon-close" data-close="muscles-dialog" aria-label="סגור">×</button></div>
+<div id="muscles-list"></div>
+<form id="add-muscle-form"><label>הוסף שריר חדש<input name="muscleName" required maxlength="60" placeholder="שם השריר" autocomplete="off"></label><button type="submit" class="primary-button">הוסף שריר</button></form>
+</dialog>
+<dialog id="rename-muscle-dialog" class="app-dialog" aria-labelledby="rename-muscle-title"><div class="dialog-head"><h2 id="rename-muscle-title">עריכת שם השריר</h2><button type="button" class="icon-close" data-close="rename-muscle-dialog" aria-label="סגור">×</button></div><form id="rename-muscle-form"><label>שם השריר<input name="muscleName" required maxlength="60" autocomplete="off"></label><button class="primary-button" type="submit">שמור שם</button></form></dialog>
+</body>
+</html>

@@ -1,0 +1,75 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: gym-app
+  namespace: gym
+spec:
+  selector:
+    matchLabels:
+      app: gym-app
+  template:
+    metadata:
+      labels:
+        app: gym-app
+    spec:
+      automountServiceAccountToken: false
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 10001
+      containers:
+        - name: app
+          image: ghcr.io/maornaim/gym-aws
+          imagePullPolicy: IfNotPresent
+          securityContext:
+            allowPrivilegeEscalation: false
+            capabilities:
+              drop: ["ALL"]
+          ports:
+            - name: http
+              containerPort: 5000
+            - name: metrics
+              containerPort: 8000
+          envFrom:
+            - configMapRef:
+                name: gym-db-config
+            - secretRef:
+                name: gym-db-credentials
+            - secretRef:
+                name: gym-session
+          resources:
+            requests:
+              cpu: "100m"
+              memory: "128Mi"
+            limits:
+              cpu: "300m"
+              memory: "256Mi"
+          readinessProbe:
+            httpGet:
+              path: /ready
+              port: http
+            initialDelaySeconds: 5
+            periodSeconds: 5
+            timeoutSeconds: 6
+          livenessProbe:
+            httpGet:
+              path: /health
+              port: http
+            initialDelaySeconds: 15
+            periodSeconds: 10
+
+---
+# kubernetes/argocd/application.yaml adds the security group that admits only CloudFront.
+apiVersion: v1
+kind: Service
+metadata:
+  name: gym-app-service
+  namespace: gym
+spec:
+  type: LoadBalancer
+  selector:
+    app: gym-app
+  ports:
+    - name: http
+      protocol: TCP
+      port: 80
+      targetPort: http

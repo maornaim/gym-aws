@@ -1,0 +1,30 @@
+# Argo CD runs this job before every sync, so the tables exist before new code starts.
+apiVersion: batch/v1
+kind: Job
+metadata:
+  name: gym-db-init
+  namespace: gym
+  annotations:
+    argocd.argoproj.io/hook: PreSync
+    argocd.argoproj.io/hook-delete-policy: BeforeHookCreation
+spec:
+  backoffLimit: 3
+  template:
+    metadata:
+      labels:
+        app: gym-db-init
+    spec:
+      restartPolicy: Never
+      automountServiceAccountToken: false
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 10001
+      containers:
+        - name: db-init
+          image: ghcr.io/maornaim/gym-aws
+          command: ["python", "manage_db.py", "init"]
+          envFrom:
+            - configMapRef:
+                name: gym-db-config
+            - secretRef:
+                name: gym-db-credentials

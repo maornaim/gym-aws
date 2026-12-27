@@ -1,0 +1,252 @@
+name: CI/CD
+
+# Pushes to main always test the code and publish an image to GHCR.
+# The jobs that change AWS run only when the repository variable DEPLOY_ENABLED is "true".
+
+on:
+  push:
+    branches:
+      - main
+    paths: &paths
+      - "app/**"
+      - "Dockerfile"
+      - ".dockerignore"
+      - "scripts/**"
+      - "tests/**"
+      - "terraform/**"
+      - ".github/workflows/ci.yml"
+
+  pull_request:
+    branches:
+      - main
+    paths: *paths
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: false
+
+env:
+  AWS_REGION: il-central-1
+  AWS_ROLE: arn:aws:iam::533267148415:role/maor-gym-github-terraform-role
+  IMAGE: ghcr.io/maornaim/gym-aws
+  TERRAFORM_VERSION: 1.16.2
+
+jobs:
+  test:
+    name: Test application
+    runs-on: ubuntu-latest
+
+    permissions:
+      contents: read
+
+    steps:
+      - name: Download repository
+        uses: actions/checkout@v6
+
+      - name: Run integration test
+        run: bash scripts/manage.sh -a test
+
+  validate:
+    name: Check code without AWS
+    runs-on: ubuntu-latest
+
+    permissions:
+      contents: read
+
+    steps:
+      - name: Download repository
+        uses: actions/checkout@v6
+
+      - name: Set up Terraform
+        uses: hashicorp/setup-terraform@v4.0.1
+        with:
+          terraform_version: ${{ env.TERRAFORM_VERSION }}
+
+      - name: Check Terraform formatting
+        run: terraform fmt -check -recursive terraform
+
+      - name: Validate Terraform
+        run: |
+          for directory in terraform/bootstrap terraform/environment terraform/cloudfront; do
+            terraform -chdir="$directory" init -backend=false -input=false
+            terraform -chdir="$directory" validate
+          done
+
+      - name: Check shell scripts
+        run: shellcheck --external-sources --source-path=SCRIPTDIR scripts/*.sh scripts/*/*.sh tests/*.sh
+
+      - name: Render Kubernetes manifests
+        run: kubectl kustomize kubernetes/app >/dev/null
+
+  terraform:
+    name: Apply Terraform
+    needs:
+      - test
+      - validate
+    if: github.event_name == 'push' && vars.DEPLOY_ENABLED == 'true'
+    runs-on: ubuntu-latest
+
+    outputs:
+      load_balancer_security_group_id: ${{ steps.security_group.outputs.id }}
+
+    permissions:
+      contents: read
+      id-token: write
+
+    steps:
+      - name: Download repository
+        uses: actions/checkout@v6
+
+      - name: Set up Terraform
+        uses: hashicorp/setup-terraform@v4.0.1
+        with:
+          terraform_version: ${{ env.TERRAFORM_VERSION }}
+
+      - name: Configure AWS credentials
+        uses: aws-actions/configure-aws-credentials@v6.3.0
+        with:
+          role-to-assume: ${{ env.AWS_ROLE }}
+          aws-region: ${{ env.AWS_REGION }}
+
+      - name: Initialize Terraform
+        working-directory: terraform/environment
+        run: terraform init -input=false
+
+      - name: Plan Terraform changes
+        working-directory: terraform/environment
+        run: terraform plan -input=false -out=tfplan
+
+      - name: Apply Terraform changes
+        working-directory: terraform/environment
+        run: terraform apply -input=false tfplan
+
+      - name: Read load balancer security group ID
+        id: security_group
+        working-directory: terraform/environment
+        run: echo "id=$(terraform output -raw cloudfront_load_balancer_security_group_id)" >> "$GITHUB_OUTPUT"
+
+  build_and_publish:
+    name: Build and publish image
+    needs:
+      - test
+      - validate
+      - terraform
+    # Also runs when the AWS job was skipped, but not when a job failed.
+    if: github.event_name == 'push' && !cancelled() && !failure()
+    runs-on: ubuntu-latest
+
+    permissions:
+      contents: read
+      packages: write
+
+    steps:
+      - name: Download repository
+        uses: actions/checkout@v6
+
+      - name: Log in to GHCR
+        uses: docker/login-action@v4
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Build and publish image
+        uses: docker/build-push-action@v7
+        with:
+          context: .
+          push: true
+          tags: |
+            ${{ env.IMAGE }}:latest
+            ${{ env.IMAGE }}:sha-${{ github.sha }}
+
+  update_manifest:
+    name: Update Kubernetes manifest
+    needs: build_and_publish
+    if: github.event_name == 'push' && !cancelled() && !failure()
+    runs-on: ubuntu-latest
+
+    permissions:
+      contents: write
+
+    steps:
+      - name: Download repository
+        uses: actions/checkout@v6
+
+      - name: Update image in Git
+        run: |
+          sed -i "s|newTag: .*|newTag: sha-${GITHUB_SHA}|" kubernetes/app/kustomization.yaml
+
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add kubernetes/app/kustomization.yaml
+
+          # A re-run of the same commit has nothing new to deploy.
+          if git diff --cached --quiet; then
+            exit 0
+          fi
+
+          git commit -m "Deploy image sha-${GITHUB_SHA}"
+          git pull --rebase origin main
+          git push
+
+  cloudfront:
+    name: Update CloudFront distribution
+    needs:
+      - terraform
+      - update_manifest
+    if: github.event_name == 'push' && vars.DEPLOY_ENABLED == 'true'
+    runs-on: ubuntu-latest
+
+    permissions:
+      contents: read
+      id-token: write
+
+    steps:
+      - name: Download repository
+        uses: actions/checkout@v6
+
+      - name: Set up Terraform
+        uses: hashicorp/setup-terraform@v4.0.1
+        with:
+          terraform_version: ${{ env.TERRAFORM_VERSION }}
+
+      - name: Configure AWS credentials
+        uses: aws-actions/configure-aws-credentials@v6.3.0
+        with:
+          role-to-assume: ${{ env.AWS_ROLE }}
+          aws-region: ${{ env.AWS_REGION }}
+
+      - name: Wait for the secured load balancer
+        id: load_balancer
+        env:
+          SECURITY_GROUP_ID: ${{ needs.terraform.outputs.load_balancer_security_group_id }}
+        run: |
+          for _ in {1..30}; do
+            load_balancer_domain=$(aws elb describe-load-balancers \
+              --query "LoadBalancerDescriptions[?contains(SecurityGroups, \`$SECURITY_GROUP_ID\`)].DNSName | [0]" \
+              --output text)
+
+            if [[ -n "$load_balancer_domain" && "$load_balancer_domain" != "None" ]]; then
+              echo "domain=$load_balancer_domain" >> "$GITHUB_OUTPUT"
+              exit 0
+            fi
+
+            sleep 10
+          done
+
+          echo "The secured load balancer was not found."
+          exit 1
+
+      - name: Initialize CloudFront Terraform
+        working-directory: terraform/cloudfront
+        run: terraform init -input=false
+
+      - name: Plan CloudFront changes
+        working-directory: terraform/cloudfront
+        env:
+          TF_VAR_cloudfront_origin_domain: ${{ steps.load_balancer.outputs.domain }}
+        run: terraform plan -input=false -out=tfplan
+
+      - name: Apply CloudFront changes
+        working-directory: terraform/cloudfront
+        run: terraform apply -input=false tfplan

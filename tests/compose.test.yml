@@ -1,0 +1,38 @@
+name: gym-aws-test
+
+services:
+  database:
+    image: postgres:16
+    environment:
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: test-password
+      POSTGRES_DB: gym
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -h localhost -U postgres -d gym"]
+      interval: 2s
+      timeout: 2s
+      retries: 15
+
+  app:
+    build: ..
+    command: ["sh", "-c", "python manage_db.py init && exec gunicorn --workers 1 --threads 4 --bind 0.0.0.0:5000 app:app"]
+    depends_on:
+      database:
+        condition: service_healthy
+    environment:
+      DB_HOST: database
+      DB_PORT: "5432"
+      DB_USER: postgres
+      DB_PASSWORD: test-password
+      DB_NAME: gym
+      SECRET_KEY: local-development-secret-key
+      SESSION_COOKIE_SECURE: "false"
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://localhost:5000/health')"]
+      interval: 2s
+      timeout: 2s
+      retries: 30
+    # Not 5000 and 8000, so the tests can run next to aws-project and the original app.
+    ports:
+      - "127.0.0.1:5055:5000"
+      - "127.0.0.1:8055:8000"

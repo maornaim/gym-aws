@@ -1,0 +1,15 @@
+.git
+.github
+.venv
+**/__pycache__
+**/*.py[cod]
+.env
+.env.*
+
+terraform
+kubernetes
+scripts
+tests
+docs
+workout-for-claude
+README.md
