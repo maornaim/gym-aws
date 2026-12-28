@@ -1,6 +1,6 @@
 // Keeps the plan on this device in sync with the server.
 // localStorage and IndexedDB stay the first copy, so the app also works without a connection.
-const SYNC_STORAGE='ya-imon-sync-v1';
+const SYNC_STORAGE=`ya-imon-sync-v1-user-${USER_ID}`;
 const SYNC_DELAY=800;
 const RETRY_DELAY=30000;
 
@@ -26,8 +26,8 @@ function planChanged(){changeCount++;syncState.dirty=true;storeSyncState();sched
 function photoChanged(id,action){changeCount++;syncState.photos[id]={action,change:changeCount};storeSyncState();scheduleSync()}
 function hasPendingChanges(){return syncState.dirty||Object.keys(syncState.photos).length>0}
 
-async function request(path,options){
-  const response=await fetch(path,options);
+async function request(path,options={}){
+  const response=await fetch(path,{...options,headers:{...options.headers,'X-User-Id':USER_ID}});
   if(response.status===401)throw new LoginRequired();
   return response;
 }
@@ -117,7 +117,8 @@ async function sync(){
     }while(syncAgain);
     if(!hasPendingChanges())note.textContent='העדכונים שלך שמורים בענן.';
   }catch(error){
-    if(error instanceof LoginRequired)location.href='login';
+    // The home page shows the login, or the plan of the user who is logged in now.
+    if(error instanceof LoginRequired)location.href='./';
     else if(error instanceof PlanRejected)note.textContent='השרת לא קיבל את העדכון. השינויים נשמרו רק במכשיר הזה.';
     else{note.textContent='אין חיבור לשרת. השינויים נשמרו במכשיר ויסונכרנו בהמשך.';scheduleSync(RETRY_DELAY)}
   }finally{syncing=false}

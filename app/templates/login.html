@@ -14,12 +14,14 @@
   <main>
     <div class="login-card">
       <header class="hero"><img src="icon-180.png" alt="" width="58" height="58"><div><p class="eyebrow">האימון שלך</p><h1>התחברות</h1></div></header>
+      {% if registered %}<p class="login-success" role="status">נרשמת בהצלחה. עכשיו אפשר להתחבר.</p>{% endif %}
       {% if error %}<p class="login-error" role="alert">{{ error }}</p>{% endif %}
       <form method="post" action="login">
         <label>שם משתמש<input name="username" required maxlength="50" autocomplete="username" autocapitalize="none"></label>
         <label>סיסמה<input name="password" type="password" required autocomplete="current-password"></label>
         <button type="submit" class="primary-button">התחבר</button>
       </form>
+      <p class="login-switch">אין לך חשבון? <a href="register">להרשמה</a></p>
     </div>
   </main>
 </body>

@@ -2,7 +2,7 @@
 
 A workout tracker that I use at the gym, running on Amazon EKS with a private PostgreSQL database on Amazon RDS.
 
-The app started as static pages that kept everything in one phone's browser. This project turns it into a service with a login, a database and access from any device, and builds the path to production around it: tests, Terraform, CI/CD, GitOps, monitoring, backup and restore.
+The app started as static pages that kept everything in one phone's browser. This project turns it into a service where anyone can register and keep their own exercises, weights and photos in a database, reachable from any device. It also builds the path to production around it: tests, Terraform, CI/CD, GitOps, monitoring, backup and restore.
 
 ## Architecture
 
@@ -38,7 +38,7 @@ A push to `main` runs four steps in GitHub Actions:
 
 **The app works without a connection.** Gyms often have poor reception. Every change is saved in the browser first and sent to the server afterwards. The plan has a version number, so an old copy on one device cannot silently overwrite a newer one. The app asks which copy to keep.
 
-**There is no registration.** This is a personal app on the public internet. The only user is created from the command line, and passwords are stored as hashes.
+**Users are separated in three places.** Every table is keyed by the user, every request reads the user from the signed session, and the browser keeps a separate offline copy per user. A page that one user left open cannot save into the account of another user. Passwords are stored as hashes.
 
 **The app does not use the RDS master password.** RDS keeps it in Secrets Manager and rotates it. The start script uses it once to create a limited `gym_app` user, and never stores it in the cluster.
 
@@ -82,10 +82,9 @@ To open the app locally:
 
 ```bash
 docker compose -f tests/compose.test.yml up -d --build --wait
-echo 'a-long-local-password' | docker compose -f tests/compose.test.yml exec -T app python manage_db.py set-password maor
 ```
 
-The app is at http://localhost:5055. Remove it with `docker compose -f tests/compose.test.yml down -v`.
+The app is at http://localhost:5055, where you can register. Remove it with `docker compose -f tests/compose.test.yml down -v`.
 
 ## First deployment
 
@@ -100,7 +99,7 @@ Needs AWS CLI, Terraform, kubectl, Helm, Python 3 and the GitHub CLI. **From ste
    ```
 
    Keep the file `terraform/bootstrap/terraform.tfstate`. It is not in Git.
-4. Get the commit with the image tag and start the environment. The first start asks for the app password.
+4. Get the commit with the image tag and start the environment.
 
    ```bash
    git pull
@@ -132,12 +131,22 @@ kubectl port-forward service/monitoring-grafana 3000:80 -n monitoring
 
 The dashboard is called "Gym application". It shows traffic, errors, response time, workout saves and failed logins.
 
+To set a new password for a user who forgot it:
+
+```bash
+export KUBECONFIG="$HOME/.kube/gym-aws"
+kubectl exec -i deployment/gym-app -n gym -- python manage_db.py set-password <username>
+```
+
+Type the password and press Enter. The terminal shows it while you type.
+
 ## AWS account
 
 This project has its own AWS account. The scripts always use the AWS CLI profile `maor-gym`, and stop if it is not signed in as the expected user. Terraform refuses to run in any other account. The scripts also use their own kubeconfig file, so they cannot reach another cluster.
 
 ## Known limits
 
+- Registration does not verify the email address, and there is no limit on login attempts.
 - One database instance in one Availability Zone, to keep the cost low.
-- `schema.sql` creates missing tables. Changing an existing table needs a migration tool such as Alembic.
+- `schema.sql` creates missing tables and columns. Larger schema changes need a migration tool such as Alembic.
 - The nodes and the database use public subnets, like in `aws-project`. The database has no public address and accepts connections only from the cluster. Private subnets would need a NAT gateway, which is billed by the hour.

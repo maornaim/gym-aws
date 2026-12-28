@@ -53,31 +53,6 @@ install_cluster_tools() {
     --timeout 5m
 }
 
-# Asks for a password only when the database has no user, which is the first start.
-create_user_if_missing() {
-  local password="${GYM_PASSWORD:-}"
-  local result=0
-
-  kubectl exec deployment/"$APP_DEPLOYMENT" -n "$APP_NAMESPACE" -- \
-    python manage_db.py has-user || result=$?
-
-  if [[ "$result" == "0" ]]; then
-    return 0
-  elif [[ "$result" != "3" ]]; then
-    echo "Could not check the application user." >&2
-    return 1
-  fi
-
-  if [[ -z "$password" ]]; then
-    read -rsp "Choose a password for $APP_USERNAME (at least 6 characters): " password
-    echo
-  fi
-
-  printf '%s\n' "$password" |
-    kubectl exec -i deployment/"$APP_DEPLOYMENT" -n "$APP_NAMESPACE" -- \
-      python manage_db.py set-password "$APP_USERNAME"
-}
-
 start_environment() {
   local load_balancer_security_group_id
   local load_balancer_hostname
@@ -123,8 +98,6 @@ DB_PASSWORD=$(random_hex)"
     kubectl apply -f -
   kubectl wait --for=jsonpath='{.status.sync.status}'=Synced application/"$APP_NAME" -n "$ARGO_NAMESPACE" --timeout=300s
   kubectl wait --for=jsonpath='{.status.health.status}'=Healthy application/"$APP_NAME" -n "$ARGO_NAMESPACE" --timeout=300s
-
-  create_user_if_missing
 
   kubectl wait \
     --for=jsonpath='{.status.loadBalancer.ingress}' \

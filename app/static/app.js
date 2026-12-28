@@ -16,7 +16,9 @@ const DEFAULTS=[
   {id:'abs',name:'בטן',size:'',exercises:[
     {id:'mat',name:'תרגילי מזרן',reps:'20 × 3',sets:'3',rest:'2 דקות',image:null}]}
 ];
-const STORAGE='ya-imon-plan-v3';
+// Every user has a separate copy in the browser, so users who share a device do not mix.
+const USER_ID=document.documentElement.dataset.userId;
+const STORAGE=`ya-imon-plan-v3-user-${USER_ID}`;
 const OLD_WEIGHTS='ya-imon-weights-v1';
 const clone=x=>JSON.parse(JSON.stringify(x));
 let state;
@@ -178,7 +180,7 @@ $('#confirm-no').addEventListener('click',()=>{confirmAction=null;confirmDialog.
 $('#confirm-yes').addEventListener('click',async()=>{const action=confirmAction;confirmAction=null;confirmDialog.close();if(action)await action()});
 for(const b of document.querySelectorAll('[data-close]'))b.addEventListener('click',()=>document.getElementById(b.dataset.close).close());
 for(const dialog of [exerciseDialog,photoDialog,confirmDialog,pasteDialog,musclesDialog,renameMuscleDialog])dialog.addEventListener('click',e=>{if(e.target===dialog)dialog.close()});
-const DB_NAME='ya-imon-images-v1';
+const DB_NAME=`ya-imon-images-v1-user-${USER_ID}`;
 let dbPromise;
 function db(){if(dbPromise)return dbPromise;dbPromise=new Promise((resolve,reject)=>{const req=indexedDB.open(DB_NAME,1);req.onupgradeneeded=()=>req.result.createObjectStore('photos');req.onsuccess=()=>resolve(req.result);req.onerror=()=>reject(req.error)});return dbPromise}
 async function localImageGet(id){const database=await db();return new Promise((resolve,reject)=>{const req=database.transaction('photos').objectStore('photos').get(id);req.onsuccess=()=>resolve(req.result||null);req.onerror=()=>reject(req.error)})}
@@ -189,7 +191,7 @@ async function imagePut(id,data){await localImagePut(id,data);photoChanged(id,'p
 async function imageDelete(id){await localImageDelete(id);photoChanged(id,'delete')}
 async function imageGet(id){
   if(!syncState.photos[id]){
-    try{const response=await fetch('api/photos/'+encodeURIComponent(id));if(response.ok)return URL.createObjectURL(await response.blob())}catch{}
+    try{const response=await request('api/photos/'+encodeURIComponent(id));if(response.ok)return URL.createObjectURL(await response.blob())}catch{}
   }
   return localImageGet(id);
 }

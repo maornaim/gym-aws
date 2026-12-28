@@ -7,6 +7,13 @@ CREATE TABLE IF NOT EXISTS users (
     created_at TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP
 );
 
+-- Added after the first version. The first user has no email.
+ALTER TABLE users ADD COLUMN IF NOT EXISTS email VARCHAR(254);
+
+-- "Maor" and "maor" are the same user, and so are their email addresses.
+CREATE UNIQUE INDEX IF NOT EXISTS users_username_lower ON users (LOWER(username));
+CREATE UNIQUE INDEX IF NOT EXISTS users_email_lower ON users (LOWER(email));
+
 CREATE TABLE IF NOT EXISTS muscles (
     user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
     id VARCHAR(64) NOT NULL,

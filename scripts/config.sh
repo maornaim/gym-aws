@@ -4,7 +4,6 @@ APP_NAME="gym-aws"
 APP_NAMESPACE="gym"
 APP_DEPLOYMENT="gym-app"
 SERVICE_NAME="gym-app-service"
-APP_USERNAME="${GYM_USERNAME:-maor}"
 
 # The AWS CLI profile of the gym account. It is set here, so the scripts never use the default profile.
 export AWS_PROFILE="maor-gym"

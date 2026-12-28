@@ -62,16 +62,36 @@ run_integration_checks() {
   expect_status 200 "exercise image" "$TEST_URL/images/bench.jpeg"
   expect_status 200 "service worker" "$TEST_URL/sw.js"
   expect_status 401 "plan is closed without a login" "$TEST_URL/api/plan"
-  expect_status 404 "there is no registration page" "$TEST_URL/register"
+  expect_status 200 "registration page" "$TEST_URL/register"
+
+  # Registration
+  expect_status 400 "different passwords are rejected" \
+    --data "username=tester" --data "email=tester@example.com" \
+    --data "password=test-password" --data "confirm_password=other-password" "$TEST_URL/register"
+  expect_status 400 "a short password is rejected" \
+    --data "username=tester" --data "email=tester@example.com" \
+    --data "password=short" --data "confirm_password=short" "$TEST_URL/register"
+  expect_status 400 "an invalid email is rejected" \
+    --data "username=tester" --data "email=tester" \
+    --data "password=test-password" --data "confirm_password=test-password" "$TEST_URL/register"
+  expect_status 302 "register the first user" \
+    --data "username=tester" --data "email=tester@example.com" \
+    --data "password=test-password" --data "confirm_password=test-password" "$TEST_URL/register"
+  expect_status 409 "a taken username is rejected" \
+    --data "username=Tester" --data "email=another@example.com" \
+    --data "password=test-password" --data "confirm_password=test-password" "$TEST_URL/register"
+  expect_status 409 "a taken email is rejected" \
+    --data "username=another" --data "email=Tester@example.com" \
+    --data "password=test-password" --data "confirm_password=test-password" "$TEST_URL/register"
+  expect_status 302 "register the second user" \
+    --data "username=friend" --data "email=friend@example.com" \
+    --data "password=friend-password" --data "confirm_password=friend-password" "$TEST_URL/register"
 
   # Login
-  printf 'short\n' | compose exec -T app python manage_db.py set-password tester &&
-    { echo "FAILED: a short password was accepted" >&2; return 1; }
-  printf 'test-password-123\n' | compose exec -T app python manage_db.py set-password tester
   expect_status 401 "wrong password" \
     --data "username=tester" --data "password=wrong-password" "$TEST_URL/login"
   expect_status 302 "correct password" --cookie-jar "$test_directory/cookies" \
-    --data "username=tester" --data "password=test-password-123" "$TEST_URL/login"
+    --data "username=tester" --data "password=test-password" "$TEST_URL/login"
   expect_status 200 "home page after a login" "$TEST_URL/"
   expect_in_response "תוכנית אימון"
 
@@ -95,6 +115,21 @@ run_integration_checks() {
   cmp "$test_directory/photo.jpg" "$test_directory/response"
   expect_status 400 "a file that is not a JPEG is rejected" --request PUT \
     --header "Content-Type: image/jpeg" --data "text" "$TEST_URL/api/photos/bench"
+
+  # The second user must not see or change the data of the first user
+  cp "$test_directory/cookies" "$test_directory/first-user-cookies"
+  expect_status 302 "log in as the second user" --cookie-jar "$test_directory/cookies" \
+    --data "username=friend" --data "password=friend-password" "$TEST_URL/login"
+  expect_status 200 "the second user has an empty plan" "$TEST_URL/api/plan"
+  expect_in_response '"version":0'
+  expect_status 404 "the second user does not see the photo" "$TEST_URL/api/photos/bench"
+  expect_status 401 "a page of another user cannot save" \
+    --request PUT --header "$json" --header "X-User-Id: 999999" \
+    --data "{\"version\":0,$plan}" "$TEST_URL/api/plan"
+  expect_status 200 "the second user saves a plan" \
+    --request PUT --header "$json" \
+    --data "{\"version\":0,${plan/\"55\"/\"77\"}}" "$TEST_URL/api/plan"
+  cp "$test_directory/first-user-cookies" "$test_directory/cookies"
 
   # The data must survive a new application container
   compose restart app

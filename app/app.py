@@ -5,9 +5,10 @@ from functools import wraps
 from flask import Flask, Response, redirect, render_template, request, session, url_for
 from prometheus_client import Counter
 from prometheus_flask_exporter import PrometheusMetrics
-from werkzeug.security import check_password_hash
+from werkzeug.security import check_password_hash, generate_password_hash
 
 import database
+from accounts import registration_error
 from plan import InvalidPlan, clean_plan, valid_id
 
 app = Flask(__name__, static_url_path="")
@@ -33,6 +34,11 @@ def api_login_required(view):
     def wrapped(*args, **kwargs):
         if "user_id" not in session:
             return {"error": "Login is required"}, 401
+        # A page that was opened by one user must not save into the account
+        # of another user who logged in later in the same browser.
+        page_user = request.headers.get("X-User-Id")
+        if page_user is not None and page_user != str(session["user_id"]):
+            return {"error": "Another user is logged in"}, 401
         return view(*args, **kwargs)
 
     return wrapped
@@ -53,13 +59,17 @@ def security_headers(response):
 def home():
     if "user_id" not in session:
         return redirect(url_for("login"))
-    return render_template("index.html")
+    return render_template(
+        "index.html", user_id=session["user_id"], username=session.get("username")
+    )
 
 
 @app.route("/login", methods=["GET", "POST"])
 def login():
     if request.method == "GET":
-        return render_template("login.html")
+        return render_template(
+            "login.html", registered=request.args.get("registered") == "1"
+        )
 
     username = request.form.get("username", "").strip()
     password = request.form.get("password", "")
@@ -83,7 +93,40 @@ def login():
     session.clear()
     session.permanent = True
     session["user_id"] = user[0]
+    session["username"] = user[1]
     return redirect(url_for("home"))
+
+
+@app.route("/register", methods=["GET", "POST"])
+def register():
+    if request.method == "GET":
+        return render_template("register.html")
+
+    username = request.form.get("username", "").strip()
+    email = request.form.get("email", "").strip()
+    password = request.form.get("password", "")
+
+    def form_with_error(message, status):
+        page = render_template(
+            "register.html", error=message, username=username, email=email
+        )
+        return page, status
+
+    error = registration_error(
+        username, email, password, request.form.get("confirm_password", "")
+    )
+    if error:
+        return form_with_error(error, 400)
+
+    try:
+        database.create_user(username, email, generate_password_hash(password))
+    except database.UserExists:
+        return form_with_error("שם המשתמש או המייל כבר רשומים.", 409)
+    except Exception:
+        app.logger.exception("Registration failed")
+        return form_with_error("לא ניתן להירשם כרגע. נסה שוב בעוד רגע.", 503)
+
+    return redirect(url_for("login", registered="1"))
 
 
 @app.route("/logout", methods=["POST"])
@@ -165,6 +208,8 @@ def photo(exercise_id):
         database.save_photo(user_id, exercise_id, image)
         return "", 204
 
+    except database.TooManyPhotos:
+        return {"error": "Too many photos"}, 400
     except database.psycopg2.Error:
         app.logger.exception("Photo request failed")
         return {"error": "The photo is not available"}, 503

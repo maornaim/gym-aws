@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="he" dir="rtl">
+<html lang="he" dir="rtl" data-user-id="{{ user_id }}">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
@@ -18,7 +18,7 @@
 </head>
 <body>
   <main>
-    <header class="hero"><button type="button" id="manage-muscles" class="outline-button">עריכת שרירים</button><img src="icon-180.png" alt="" width="58" height="58"><div><p class="eyebrow">האימון שלך</p><h1>תוכנית אימון</h1></div></header>
+    <header class="hero"><button type="button" id="manage-muscles" class="outline-button">עריכת שרירים</button><img src="icon-180.png" alt="" width="58" height="58"><div><p class="eyebrow">{% if username %}האימון של <bdi>{{ username }}</bdi>{% else %}האימון שלך{% endif %}</p><h1>תוכנית אימון</h1></div></header>
     <div id="workout"></div>
     <p class="save-note" id="save-note" role="status" aria-live="polite">טוען את התוכנית שלך…</p>
     <button type="button" id="logout" class="outline-button logout-button">התנתק</button>

@@ -3,9 +3,21 @@ from contextlib import contextmanager
 from pathlib import Path
 
 import psycopg2
+from psycopg2.errors import UniqueViolation
 from psycopg2.extras import execute_values
 
 SCHEMA_FILE = Path(__file__).with_name("schema.sql")
+
+# Anyone can register, so one user cannot fill the database with photos.
+MAX_PHOTOS_PER_USER = 200
+
+
+class UserExists(Exception):
+    """The username or the email belongs to another user."""
+
+
+class TooManyPhotos(Exception):
+    """The user reached MAX_PHOTOS_PER_USER."""
 
 
 class VersionConflict(Exception):
@@ -41,29 +53,39 @@ def create_schema():
         cursor.execute(SCHEMA_FILE.read_text(encoding="utf-8"))
 
 
-def count_users():
-    with transaction() as cursor:
-        cursor.execute("SELECT COUNT(*) FROM users")
-        return cursor.fetchone()[0]
+def create_user(username, email, password_hash):
+    """Raise UserExists when the username or the email is taken."""
+    try:
+        with transaction() as cursor:
+            cursor.execute(
+                "INSERT INTO users (username, email, password_hash) VALUES (%s, %s, %s)",
+                (username, email, password_hash),
+            )
+    except UniqueViolation as error:
+        raise UserExists from error
 
 
 def set_password(username, password_hash):
     with transaction() as cursor:
         cursor.execute(
-            """
-            INSERT INTO users (username, password_hash)
-            VALUES (%s, %s)
-            ON CONFLICT (username)
-            DO UPDATE SET password_hash = EXCLUDED.password_hash
-            """,
-            (username, password_hash),
+            "UPDATE users SET password_hash = %s WHERE LOWER(username) = LOWER(%s)",
+            (password_hash, username),
         )
+        if cursor.rowcount == 0:
+            cursor.execute(
+                "INSERT INTO users (username, password_hash) VALUES (%s, %s)",
+                (username, password_hash),
+            )
 
 
 def find_user_by_username(username):
     with transaction() as cursor:
         cursor.execute(
-            "SELECT id, username, password_hash FROM users WHERE username = %s",
+            """
+            SELECT id, username, password_hash
+            FROM users
+            WHERE LOWER(username) = LOWER(%s)
+            """,
             (username,),
         )
         return cursor.fetchone()
@@ -252,6 +274,13 @@ def load_photo(user_id, exercise_id):
 
 def save_photo(user_id, exercise_id, image):
     with transaction() as cursor:
+        cursor.execute(
+            "SELECT COUNT(*) FROM photos WHERE user_id = %s AND exercise_id <> %s",
+            (user_id, exercise_id),
+        )
+        if cursor.fetchone()[0] >= MAX_PHOTOS_PER_USER:
+            raise TooManyPhotos
+
         cursor.execute(
             """
             INSERT INTO photos (user_id, exercise_id, image)
