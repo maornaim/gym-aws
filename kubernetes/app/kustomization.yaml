@@ -9,4 +9,4 @@ resources:
 images:
   # GitHub Actions replaces newTag after it publishes an image.
   - name: ghcr.io/maornaim/gym-aws
-    newTag: sha-45ab25e2773923d6ebf3e58bad63537c9dc66428
+    newTag: sha-c2400a589295079f529653459220ba54bea4e3da
