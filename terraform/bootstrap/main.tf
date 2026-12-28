@@ -1,5 +1,5 @@
 # Long-lived resources that must survive "manage.sh -a stop":
-# the Terraform state bucket, the database backup bucket and the GitHub Actions role.
+# the Terraform state bucket, the database backup bucket, the GitHub Actions role and the budget alerts.
 # This folder is applied once, from a computer, and keeps its own state in a local file.
 
 data "aws_caller_identity" "current" {}
