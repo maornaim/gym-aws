@@ -8,13 +8,15 @@ resource "aws_eks_node_group" "main" {
     aws_subnet.public_b.id
   ]
 
-  instance_types = ["t3.small"]
+  # Two nodes with 2 vCPUs each fit the 5 vCPU limit of a new AWS account.
+  # Smaller types cannot hold all the pods: a t3.small node runs at most 11.
+  instance_types = ["c7i-flex.large"]
   disk_size      = 20
 
   scaling_config {
-    desired_size = 3
-    min_size     = 3
-    max_size     = 3
+    desired_size = 2
+    min_size     = 2
+    max_size     = 2
   }
 
   # The routes must exist first, because nodes join the cluster over the internet gateway.
