@@ -44,7 +44,7 @@ A push to `main` runs four steps in GitHub Actions:
 
 **The environment is disposable, the data is not.** EKS and RDS cost money every hour, so the environment is destroyed when it is not needed. `stop` first saves a database dump to S3 and refuses to continue if that fails. `start` restores the latest dump. The database also has deletion protection, which `stop` turns off only after the dump is saved, so a Terraform change cannot delete it by mistake.
 
-**Terraform is split by lifetime.** `bootstrap` holds what must survive `stop`: the state bucket, the backup bucket and the GitHub role. `environment` holds everything that `stop` destroys. `cloudfront` is separate because it needs the load balancer address, which Kubernetes creates.
+**Terraform is split by lifetime.** `bootstrap` holds what must survive `stop`: the state bucket, the backup bucket, the GitHub role and the budget alerts. `environment` holds everything that `stop` destroys. `cloudfront` is separate because it needs the load balancer address, which Kubernetes creates.
 
 **GitHub has no AWS keys.** GitHub Actions gets short-lived credentials through OIDC, only from the `main` branch of this repository. The role is limited to `maor-gym-*` clusters, databases and IAM roles.
 
@@ -55,7 +55,7 @@ A push to `main` runs four steps in GitHub Actions:
 ```text
 app/                    Flask server, database code, schema and the browser app
 terraform/
-  bootstrap/            State bucket, backup bucket, GitHub role. Survives stop
+  bootstrap/            State bucket, backup bucket, GitHub role, budget alerts. Survives stop
   environment/          VPC, EKS, RDS, IAM. Destroyed by stop
   cloudfront/           HTTPS endpoint
 kubernetes/
@@ -92,13 +92,15 @@ Needs AWS CLI, Terraform, kubectl, Helm, Python 3 and the GitHub CLI. **From ste
 
 1. Create the GitHub repository `maornaim/gym-aws` and push this folder to `main`. GitHub Actions tests the code and publishes the first image.
 2. Make the repository and its GHCR package public. Argo CD and the cluster read them without a password.
-3. Create the long-lived resources. Terraform asks for the repository ID, which `gh api repos/maornaim/gym-aws --jq .id` prints.
+3. Create the long-lived resources. Terraform asks for an email address for the budget alerts and for the repository ID, which `gh api repos/maornaim/gym-aws --jq .id` prints. To keep the answers, write them in `terraform/bootstrap/terraform.tfvars`, which is not in Git.
 
    ```bash
    bash scripts/manage.sh -a bootstrap
    ```
 
    Keep the file `terraform/bootstrap/terraform.tfstate`. It is not in Git.
+
+   AWS sends the budget alerts only to a verified address. Open the budget `maor-gym-credit` in the AWS console and check that the address is Active.
 4. Get the commit with the image tag and start the environment.
 
    ```bash
