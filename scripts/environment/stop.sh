@@ -122,6 +122,29 @@ backup_before_stop() {
   return 1
 }
 
+# Call only after backup_before_stop succeeded. The next start turns the protection on again.
+# Does nothing when the database does not exist, or when an earlier stop already did this.
+allow_database_deletion() {
+  local deletion_protection
+
+  deletion_protection=$(aws rds describe-db-instances --region "$AWS_REGION" \
+    --query "DBInstances[?DBInstanceIdentifier=='$DB_INSTANCE_NAME'].DeletionProtection | [0]" --output json)
+
+  if [[ "$deletion_protection" != "true" ]]; then
+    return 0
+  fi
+
+  echo "Turning off the deletion protection of the database"
+  aws rds modify-db-instance \
+    --db-instance-identifier "$DB_INSTANCE_NAME" \
+    --region "$AWS_REGION" \
+    --no-deletion-protection \
+    --apply-immediately >/dev/null
+  aws rds wait db-instance-available \
+    --db-instance-identifier "$DB_INSTANCE_NAME" \
+    --region "$AWS_REGION"
+}
+
 stop_application_pods() {
   local deployment
   local pods
@@ -178,6 +201,7 @@ stop_environment() {
     -var="cloudfront_origin_domain=example.com"
 
   terraform -chdir="$TERRAFORM_DIR" init
+  allow_database_deletion
   terraform -chdir="$TERRAFORM_DIR" destroy
 
   echo "The environment was destroyed. The state, the backups and the GitHub role were kept."

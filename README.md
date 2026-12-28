@@ -42,7 +42,7 @@ A push to `main` runs four steps in GitHub Actions:
 
 **The app does not use the RDS master password.** RDS keeps it in Secrets Manager and rotates it. The start script uses it once to create a limited `gym_app` user, and never stores it in the cluster.
 
-**The environment is disposable, the data is not.** EKS and RDS cost money every hour, so the environment is destroyed when it is not needed. `stop` first saves a database dump to S3 and refuses to continue if that fails. `start` restores the latest dump.
+**The environment is disposable, the data is not.** EKS and RDS cost money every hour, so the environment is destroyed when it is not needed. `stop` first saves a database dump to S3 and refuses to continue if that fails. `start` restores the latest dump. The database also has deletion protection, which `stop` turns off only after the dump is saved, so a Terraform change cannot delete it by mistake.
 
 **Terraform is split by lifetime.** `bootstrap` holds what must survive `stop`: the state bucket, the backup bucket and the GitHub role. `environment` holds everything that `stop` destroys. `cloudfront` is separate because it needs the load balancer address, which Kubernetes creates.
 
