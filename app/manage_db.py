@@ -11,7 +11,7 @@ from werkzeug.security import generate_password_hash
 
 import database
 
-MIN_PASSWORD_LENGTH = 12
+MIN_PASSWORD_LENGTH = 6
 NO_USER_EXIT_CODE = 3
 
 

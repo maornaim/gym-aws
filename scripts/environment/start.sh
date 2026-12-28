@@ -69,7 +69,7 @@ create_user_if_missing() {
   fi
 
   if [[ -z "$password" ]]; then
-    read -rsp "Choose a password for $APP_USERNAME (at least 12 characters): " password
+    read -rsp "Choose a password for $APP_USERNAME (at least 6 characters): " password
     echo
   fi
 
