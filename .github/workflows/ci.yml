@@ -14,6 +14,7 @@ on:
       - "scripts/**"
       - "tests/**"
       - "terraform/**"
+      - "kubernetes/**"
       - ".github/workflows/ci.yml"
 
   pull_request:
