@@ -134,7 +134,7 @@ The dashboard is called "Gym application". It shows traffic, errors, response ti
 
 ## AWS account
 
-This project has its own AWS account. The scripts always use the AWS CLI profile `maor-cloud`, and stop if it is not signed in as the expected user. Terraform refuses to run in any other account. The scripts also use their own kubeconfig file, so they cannot reach another cluster.
+This project has its own AWS account. The scripts always use the AWS CLI profile `maor-gym`, and stop if it is not signed in as the expected user. Terraform refuses to run in any other account. The scripts also use their own kubeconfig file, so they cannot reach another cluster.
 
 ## Known limits
 

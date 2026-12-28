@@ -7,7 +7,7 @@ SERVICE_NAME="gym-app-service"
 APP_USERNAME="${GYM_USERNAME:-maor}"
 
 # The AWS CLI profile of the gym account. It is set here, so the scripts never use the default profile.
-export AWS_PROFILE="maor-cloud"
+export AWS_PROFILE="maor-gym"
 AWS_REGION="il-central-1"
 AWS_ACCOUNT_ID="570392547683"
 # The IAM identity that runs start and stop. Keep it equal to terraform/environment/variables.tf
