@@ -53,6 +53,8 @@ resource "aws_db_instance" "postgres" {
 
   backup_retention_period = 1
 
-  # manage.sh -a stop saves a dump to S3 before it destroys the database.
+  # AWS refuses to delete the database while this is on, also when a change here would replace it.
+  # manage.sh -a stop saves a dump to S3 and only then turns it off.
+  deletion_protection = true
   skip_final_snapshot = true
 }
