@@ -13,7 +13,7 @@ provider "aws" {
   region = "il-central-1"
 
   # Stops Terraform if the active credentials belong to another account.
-  allowed_account_ids = ["533267148415"]
+  allowed_account_ids = ["570392547683"]
 
   default_tags {
     tags = {

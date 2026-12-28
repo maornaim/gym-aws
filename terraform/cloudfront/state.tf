@@ -1,6 +1,6 @@
 terraform {
   backend "s3" {
-    bucket       = "maor-gym-tfstate-533267148415"
+    bucket       = "maor-gym-tfstate-570392547683"
     key          = "cloudfront/terraform.tfstate"
     region       = "il-central-1"
     encrypt      = true

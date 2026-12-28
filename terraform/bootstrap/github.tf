@@ -1,21 +1,9 @@
-# Read only: aws-project owns this provider, and this project never changes it.
-data "aws_iam_openid_connect_provider" "github" {
-  count = var.create_github_oidc_provider ? 0 : 1
-  url   = "https://token.actions.githubusercontent.com"
-}
-
 resource "aws_iam_openid_connect_provider" "github" {
-  count          = var.create_github_oidc_provider ? 1 : 0
   url            = "https://token.actions.githubusercontent.com"
   client_id_list = ["sts.amazonaws.com"]
 }
 
 locals {
-  github_oidc_provider_arn = one(concat(
-    data.aws_iam_openid_connect_provider.github[*].arn,
-    aws_iam_openid_connect_provider.github[*].arn
-  ))
-
   region      = "il-central-1"
   role_prefix = "arn:aws:iam::${local.account_id}:role/maor-gym-"
 }
@@ -30,7 +18,7 @@ resource "aws_iam_role" "github_actions" {
       Effect = "Allow"
 
       Principal = {
-        Federated = local.github_oidc_provider_arn
+        Federated = aws_iam_openid_connect_provider.github.arn
       }
 
       Action = "sts:AssumeRoleWithWebIdentity"
@@ -206,30 +194,6 @@ resource "aws_iam_role_policy" "github_actions" {
               "elasticloadbalancing.amazonaws.com",
               "rds.amazonaws.com"
             ]
-          }
-        }
-      },
-      {
-        Sid      = "ProtectAwsProjectByName"
-        Effect   = "Deny"
-        Action   = ["cloudfront:*", "ec2:*"]
-        Resource = "*"
-
-        Condition = {
-          StringLike = {
-            "aws:ResourceTag/Name" = "maor-devops-*"
-          }
-        }
-      },
-      {
-        Sid      = "ProtectAwsProjectCluster"
-        Effect   = "Deny"
-        Action   = "ec2:*"
-        Resource = "*"
-
-        Condition = {
-          StringEquals = {
-            "aws:ResourceTag/aws:eks:cluster-name" = "maor-devops-cluster"
           }
         }
       }

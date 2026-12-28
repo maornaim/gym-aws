@@ -6,10 +6,12 @@ APP_DEPLOYMENT="gym-app"
 SERVICE_NAME="gym-app-service"
 APP_USERNAME="${GYM_USERNAME:-maor}"
 
+# The AWS CLI profile of the gym account. It is set here, so the scripts never use the default profile.
+export AWS_PROFILE="maor-cloud"
 AWS_REGION="il-central-1"
-AWS_ACCOUNT_ID="533267148415"
+AWS_ACCOUNT_ID="570392547683"
 # The IAM identity that runs start and stop. Keep it equal to terraform/environment/variables.tf
-CLUSTER_ADMIN_ARN="arn:aws:iam::$AWS_ACCOUNT_ID:user/maor-admin"
+CLUSTER_ADMIN_ARN="arn:aws:iam::$AWS_ACCOUNT_ID:user/maor-gym"
 CLUSTER_NAME="maor-gym-cluster"
 DB_INSTANCE_NAME="maor-gym-postgres"
 STATE_BUCKET="maor-gym-tfstate-$AWS_ACCOUNT_ID"

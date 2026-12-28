@@ -7,7 +7,7 @@ check_aws_identity() {
   if [[ "$identity" != "$CLUSTER_ADMIN_ARN" ]]; then
     echo "Active AWS identity: $identity" >&2
     echo "Expected:            $CLUSTER_ADMIN_ARN" >&2
-    echo "Switch AWS_PROFILE, or change CLUSTER_ADMIN_ARN in scripts/config.sh and cluster_admin_arn in terraform/environment/variables.tf." >&2
+    echo "Check AWS_PROFILE and CLUSTER_ADMIN_ARN in scripts/config.sh, and cluster_admin_arn in terraform/environment/variables.tf." >&2
     return 1
   fi
 }

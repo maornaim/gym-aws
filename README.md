@@ -46,7 +46,7 @@ A push to `main` runs four steps in GitHub Actions:
 
 **Terraform is split by lifetime.** `bootstrap` holds what must survive `stop`: the state bucket, the backup bucket and the GitHub role. `environment` holds everything that `stop` destroys. `cloudfront` is separate because it needs the load balancer address, which Kubernetes creates.
 
-**GitHub has no AWS keys.** GitHub Actions gets short-lived credentials through OIDC, only from the `main` branch of this repository. The role is limited to `maor-gym-*` clusters, databases and IAM roles, and is explicitly denied access to network and CloudFront resources of my other project in the same account.
+**GitHub has no AWS keys.** GitHub Actions gets short-lived credentials through OIDC, only from the `main` branch of this repository. The role is limited to `maor-gym-*` clusters, databases and IAM roles.
 
 **Pushing does not create cost by surprise.** The jobs that change AWS are skipped until the repository variable `DEPLOY_ENABLED` is `true`.
 
@@ -132,9 +132,9 @@ kubectl port-forward service/monitoring-grafana 3000:80 -n monitoring
 
 The dashboard is called "Gym application". It shows traffic, errors, response time, workout saves and failed logins.
 
-## Separation from aws-project
+## AWS account
 
-Both projects use the same AWS account and region. This project has its own resource names (`maor-gym-*`), network range, state bucket and kubeconfig file. It only reads one resource of `aws-project`: the GitHub OIDC provider, because an AWS account can hold only one. If `aws-project` is ever removed completely, set `create_github_oidc_provider` to `true` in `terraform/bootstrap`.
+This project has its own AWS account. The scripts always use the AWS CLI profile `maor-cloud`, and stop if it is not signed in as the expected user. Terraform refuses to run in any other account. The scripts also use their own kubeconfig file, so they cannot reach another cluster.
 
 ## Known limits
 

@@ -27,7 +27,7 @@ concurrency:
 
 env:
   AWS_REGION: il-central-1
-  AWS_ROLE: arn:aws:iam::533267148415:role/maor-gym-github-terraform-role
+  AWS_ROLE: arn:aws:iam::570392547683:role/maor-gym-github-terraform-role
   IMAGE: ghcr.io/maornaim/gym-aws
   TERRAFORM_VERSION: 1.16.2
 
